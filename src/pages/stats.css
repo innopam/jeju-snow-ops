@@ -32,7 +32,7 @@
 .kpi__value small, .kpi__sub { font-size: 12px; font-weight: 500; color: #999; letter-spacing: -0.12px; }
 .kpi__sub { margin: 0; line-height: 1.3; }
 .kpi__sub .up { color: var(--danger); }
-.kpi__sub .down { color: #168e79; }
+.kpi__sub .down { color: #169c55; }
 .kpi__bar { display: flex; gap: 2px; height: 6px; border-radius: 3px; background: #f2f4f7; overflow: hidden; }
 .kpi__bar i { min-width: 7px; height: 6px; border-radius: 3px; }
 
@@ -47,7 +47,7 @@
 .legend-inline--sq i { width: 8px; height: 8px; }
 
 /* 위험요소 발생 추이 */
-.trend__tag { font-size: 11px; font-weight: 500; color: var(--bg-brand); background: #eeedfe; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
+.trend__tag { font-size: 11px; font-weight: 500; color: var(--bg-brand); background: var(--p50); padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
 .trend__chart { display: flex; gap: 6px; height: 200px; padding-top: 4px; }
 .trend__y { position: relative; width: 24px; flex: none; }
 .trend__y small { position: absolute; right: 0; transform: translateY(-50%); font-size: 10px; color: #999; }
@@ -92,12 +92,12 @@
 
 /* 읍면동별 · 노선별 제설 현황 표 */
 .tbl-wrap { flex: 1; min-height: 0; overflow: auto; }
-/* component library List / Table — 헤더 56 · 셀 48 · 12px, 짝수 행 #fafafa, 선택 #e7f1ff, 합계 #f0effa */
+/* component library List / Table — 헤더 56 · 셀 48 · 12px, 짝수 행 #f8f8f8, 선택 #e7f1ff, 합계 #f0effa */
 .tbl { width: 100%; border-spacing: 0; border-collapse: separate; background: #fff; font-size: 12px; color: var(--g900); }
 .tbl th { position: sticky; top: 0; z-index: 1; height: 56px; padding: 10px 12px; background: #f0f1f4; border-right: 1px solid var(--g100); border-bottom: 1px solid var(--g200); font-weight: 800; text-align: center; white-space: nowrap; }
 .tbl td { height: 48px; padding: 10px 12px; border-right: 1px solid var(--g100); border-bottom: 1px solid var(--g200); text-align: center; white-space: nowrap; }
 .tbl th:last-child, .tbl td:last-child { border-right: 0; }
-.tbl tbody tr:nth-child(even) td { background: #fafafa; }
+.tbl tbody tr:nth-child(even) td { background: #f8f8f8; }
 .tbl__group td, .tbl tbody tr.tbl__group td { background: #f0effa; font-weight: 800; }
 .tbl__sum td, .tbl tbody tr.tbl__sum td { background: #f0effa; border-top: 2px solid var(--p300); font-size: 14px; font-weight: 800; }
 .tbl__sub td:first-child { padding-left: 24px; text-align: left; }
