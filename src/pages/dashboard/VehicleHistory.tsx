@@ -5,7 +5,6 @@ import { A } from '../../assets'
 import Icon from '../../components/Icon'
 import { VEHICLE_STATUS } from '../../data/dashboard'
 import type { Vehicle } from '../../data/dashboard'
-import AddOrder from './AddOrder'
 import { SECTIONS } from './WorkOrder'
 import type { WorkOrderData } from './WorkOrder'
 
@@ -61,15 +60,12 @@ function Steps({ steps }: { steps: [label: string, sub: string, state: 'done' | 
 interface VehicleHistoryProps {
   vehicle: Vehicle
   order?: WorkOrderData // 이 화면에서 보낸 작업 지시 (목업)
-  addOrder?: string // 가장 최근에 보낸 추가 지시 (목업)
   onBack: () => void
   onOrder: () => void
-  onAddOrder: (text: string) => void
 }
-export default function VehicleHistory({ vehicle, order, addOrder, onBack, onOrder, onAddOrder }: VehicleHistoryProps) {
+export default function VehicleHistory({ vehicle, order, onBack, onOrder }: VehicleHistoryProps) {
   const list = useMemo(() => historyOf(vehicle), [vehicle])
   const [open, setOpen] = useState<number | null>(() => (vehicle.status === 'working' ? 0 : null))
-  const [adding, setAdding] = useState(false) // 추가 지시 작성 팝업
   const [big, setBig] = useState<HistoryRec | null>(null)
   const working = vehicle.status === 'working'
   const st = VEHICLE_STATUS[vehicle.status]
@@ -91,18 +87,11 @@ export default function VehicleHistory({ vehicle, order, addOrder, onBack, onOrd
         <div className="vh__now vh__now--work">
           <div className="vh__now-top">
             <b>진행 중인 작업</b>
-            <button className="btn btn--sm btn--blue-outline" onClick={() => setAdding(true)}><Icon name="plus" />지시 추가</button>
           </div>
           <strong>{section}</strong>
-          <small>작업자 김제설 · {/km\/h/.test(speed ?? '') ? speed : '수신 지연'} · 진행 2.1 / 4.2km</small>
+          <small>기사 김제설 · {/km\/h/.test(speed ?? '') ? speed : '수신 지연'} · 진행 2.1 / 4.2km</small>
           <Steps steps={[['지시', '14:20:08', 'done'], ['제설 시작', '14:32:05', 'done'], ['제설 종료', '진행 중 · 18분째', 'current']]} />
-          <small className="vh__memo">{addOrder ? '작업지시 메모' : '전달 메모'} : 성판악 구간 노면 결빙. 제설제 살포 병행 바랍니다.</small>
-          {addOrder && (
-            <div className="vh__add">
-              <span className="grade grade--warning"><i />전송됨</span>
-              <span title={addOrder}>{addOrder}</span>
-            </div>
-          )}
+          <small>전달 메모 : 성판악 구간 노면 결빙. 제설제 살포 병행 바랍니다.</small>
         </div>
       ) : order ? (
         <div className="vh__now vh__now--work">
@@ -112,7 +101,7 @@ export default function VehicleHistory({ vehicle, order, addOrder, onBack, onOrd
           </div>
           <strong>{order.sections.join(', ')}</strong>
           <Steps steps={[['지시', order.at, 'done'], [`${order.kind} 시작`, '대기 중', 'current'], [`${order.kind} 종료`, '-', 'upcoming']]} />
-          {order.memo && <small className="vh__memo">전달 메모 : {order.memo}</small>}
+          {order.memo && <small>전달 메모 : {order.memo}</small>}
         </div>
       ) : (
         <div className="vh__now">
@@ -151,7 +140,6 @@ export default function VehicleHistory({ vehicle, order, addOrder, onBack, onOrd
           )
         })}
       </div>
-      {adding && <AddOrder onClose={() => setAdding(false)} onSend={(t) => { onAddOrder(t); setAdding(false) }} />}
       {big && (
         <VideoModal
           title={`${vehicle.name} (${vehicle.type}) · ${big.date} ${big.from} ~ ${big.to} · ${big.road}`}
