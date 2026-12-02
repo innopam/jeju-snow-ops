@@ -115,7 +115,7 @@ export default function VehiclePanel({ selected, onSelect }: { selected: number 
           <span style={{ flex: 1 }}>차량 · 운행 정보</span>
           <span style={{ width: 52, textAlign: 'center' }}>상태</span>
           <span style={{ width: 50, textAlign: 'center' }}>배터리</span>
-          <span className="vlist-head__hist">작업<br />이력</span>
+          <span className="vlist-head__hist">작업</span>
         </div>
         <div className="vlist">
           {list.map((v) => {
@@ -134,15 +134,15 @@ export default function VehiclePanel({ selected, onSelect }: { selected: number 
                   <i><i style={{ width: Math.max(1, (v.battery / 100) * 12), background: low ? '#d92338' : '#16a05d' }} /></i>
                   <small style={{ color: low ? '#d92338' : undefined }}>{v.battery}%</small>
                 </span>
-                {/* 작업이력 버튼 — 모든 행에 상시 표시 (Figma Icon/car 456:1045), 선택한 행은 채움 */}
+                {/* 작업 버튼 — 모든 행에 상시 표시 (Figma Icon/car 456:1045), 선택한 행은 채움 */}
                 <button
                   className={`vrow__hist${isSel ? ' on' : ''}`}
-                  title="작업 현황·이력 보기"
+                  title="작업 보기"
                   onClick={(e) => {
                     e.stopPropagation()
                     setHistory(v.i)
                   }}
-                  aria-label={`${v.name} 작업 현황·이력 보기`}
+                  aria-label={`${v.name} 작업 보기`}
                 >
                   <i className="vrow__car" aria-hidden />
                 </button>
