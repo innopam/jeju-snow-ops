@@ -127,7 +127,7 @@ export default function WorkOrder({ vehicle, pastRoads, onCancel, onSend }: Work
               className="textarea"
               value={memo}
               maxLength={MEMO_MAX}
-              placeholder="기사에게 전달할 내용을 입력하세요."
+              placeholder="작업자에게 전달할 내용을 입력하세요."
               onChange={(e) => setMemo(e.target.value)}
               aria-label="전달 메모"
             />
