@@ -5,6 +5,15 @@ import Icon from '../../components/Icon'
 // 진행 중인 작업 > 지시 추가 — 제설 중인 차량에 보내는 추가 지시 작성 팝업 (Small 400)
 const MAX = 200
 
+// 추가 지시 한 건 — 전송중 → 미확인(전송 완료, 작업자 확인 전) → 확인
+export type AddOrderStatus = '전송중' | '미확인' | '확인'
+export interface AddOrderItem {
+  id: number
+  text: string
+  status: AddOrderStatus
+}
+export const ADD_ORDER_TONE: Record<AddOrderStatus, string> = { 전송중: 'neutral', 미확인: 'warning', 확인: 'complete' }
+
 export default function AddOrder({ onClose, onSend }: { onClose: () => void; onSend: (text: string) => void }) {
   const [text, setText] = useState('')
   useEffect(() => {
