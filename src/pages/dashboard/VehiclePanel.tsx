@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { Dropdown, EmptyState, SearchField } from '../../components/Controls'
 import type { LayoutContext } from '../../components/Layout'
@@ -6,12 +6,14 @@ import { JURISDICTIONS, VEHICLES, VEHICLE_STATUS } from '../../data/dashboard'
 import VehicleHistory, { historyOf } from './VehicleHistory'
 import WorkOrder from './WorkOrder'
 import type { WorkOrderData } from './WorkOrder'
+import { sampleAddOrders } from './AddOrder'
+import type { AddOrderItem } from './AddOrder'
 
 // UI-SIRS-001-04 대시보드 – 제설 차량 현황
 const TYPES = ['전체', '유니목', '임차', '덤프', '다목적']
 const STATUS_SPLIT: { key: string | null; label: string; color: string }[] = [
   { key: null, label: '전체', color: '#222' },
-  { key: 'working', label: '제설 중', color: '#fcbe2d' },
+  { key: 'working', label: '제설 중', color: '#ffb020' },
   { key: 'standby', label: '대기', color: '#3979ee' },
   { key: 'done', label: '종료', color: '#9198a5' },
 ]
@@ -25,7 +27,8 @@ export default function VehiclePanel({ selected, onSelect }: { selected: number 
   const [history, setHistory] = useState<number | null>(null) // 차량 현황(작업 · 저장 영상)을 보는 차량 번호
   const [ordering, setOrdering] = useState(false) // 작업 지시 양식
   const [orders, setOrders] = useState<Record<string, WorkOrderData>>({}) // 보낸 작업 지시 (목업)
-  const [addOrders, setAddOrders] = useState<Record<string, string>>({}) // 차량별 최근 추가 지시 (목업)
+  const [addOrders, setAddOrders] = useState<Record<string, AddOrderItem[]>>(sampleAddOrders) // 차량별 추가 지시, 최근 순 (목업)
+  const addSeq = useRef(0)
   const { setToast } = useOutletContext<Partial<LayoutContext> | undefined>() ?? {}
   useEffect(() => {
     setHistory(null) // 지도에서 다른 차량을 고르면 목록으로
@@ -66,11 +69,13 @@ export default function VehiclePanel({ selected, onSelect }: { selected: number 
         key={vh.name}
         vehicle={vh}
         order={orders[vh.name]}
-        addOrder={addOrders[vh.name]}
+        addOrders={addOrders[vh.name] ?? []}
         onBack={() => setHistory(null)}
         onOrder={() => setOrdering(true)}
         onAddOrder={(text) => {
-          setAddOrders((m) => ({ ...m, [vh.name]: text }))
+          const id = ++addSeq.current
+          setAddOrders((m) => ({ ...m, [vh.name]: [{ id, text, status: '전송중' }, ...(m[vh.name] ?? [])] }))
+          // 목업: 상태는 전송중에 머문다 — 실제로는 차량 단말 응답으로 바뀐다
           setToast?.(`${vh.name}에 추가 지시를 보냈습니다 (목업).`)
         }}
       />
@@ -110,7 +115,7 @@ export default function VehiclePanel({ selected, onSelect }: { selected: number 
           <span style={{ flex: 1 }}>차량 · 운행 정보</span>
           <span style={{ width: 52, textAlign: 'center' }}>상태</span>
           <span style={{ width: 50, textAlign: 'center' }}>배터리</span>
-          <span className="vlist-head__hist">작업<br />이력</span>
+          <span className="vlist-head__hist">작업</span>
         </div>
         <div className="vlist">
           {list.map((v) => {
@@ -129,15 +134,15 @@ export default function VehiclePanel({ selected, onSelect }: { selected: number 
                   <i><i style={{ width: Math.max(1, (v.battery / 100) * 12), background: low ? '#d92338' : '#16a05d' }} /></i>
                   <small style={{ color: low ? '#d92338' : undefined }}>{v.battery}%</small>
                 </span>
-                {/* 작업이력 버튼 — 모든 행에 상시 표시 (Figma Icon/car 456:1045), 선택한 행은 채움 */}
+                {/* 작업 버튼 — 모든 행에 상시 표시 (Figma Icon/car 456:1045), 선택한 행은 채움 */}
                 <button
                   className={`vrow__hist${isSel ? ' on' : ''}`}
-                  title="작업 현황·이력 보기"
+                  title="작업 보기"
                   onClick={(e) => {
                     e.stopPropagation()
                     setHistory(v.i)
                   }}
-                  aria-label={`${v.name} 작업 현황·이력 보기`}
+                  aria-label={`${v.name} 작업 보기`}
                 >
                   <i className="vrow__car" aria-hidden />
                 </button>
