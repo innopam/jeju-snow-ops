@@ -25,6 +25,7 @@ export default function VehiclePanel({ selected, onSelect }: { selected: number 
   const [history, setHistory] = useState<number | null>(null) // 차량 현황(작업 · 저장 영상)을 보는 차량 번호
   const [ordering, setOrdering] = useState(false) // 작업 지시 양식
   const [orders, setOrders] = useState<Record<string, WorkOrderData>>({}) // 보낸 작업 지시 (목업)
+  const [addOrders, setAddOrders] = useState<Record<string, string>>({}) // 차량별 최근 추가 지시 (목업)
   const { setToast } = useOutletContext<Partial<LayoutContext> | undefined>() ?? {}
   useEffect(() => {
     setHistory(null) // 지도에서 다른 차량을 고르면 목록으로
@@ -65,8 +66,13 @@ export default function VehiclePanel({ selected, onSelect }: { selected: number 
         key={vh.name}
         vehicle={vh}
         order={orders[vh.name]}
+        addOrder={addOrders[vh.name]}
         onBack={() => setHistory(null)}
         onOrder={() => setOrdering(true)}
+        onAddOrder={(text) => {
+          setAddOrders((m) => ({ ...m, [vh.name]: text }))
+          setToast?.(`${vh.name}에 추가 지시를 보냈습니다 (목업).`)
+        }}
       />
     )
   }
