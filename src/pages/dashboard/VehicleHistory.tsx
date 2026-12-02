@@ -101,7 +101,7 @@ export default function VehicleHistory({ vehicle, order, addOrders, onBack, onOr
           {/* 모두 누적하되 화면에는 최근 2건만 */}
           {addOrders.slice(0, 2).map((o) => (
             <div key={o.id} className="vh__add">
-              <span className={`grade grade--${ADD_ORDER_TONE[o.status]}`}><i />{o.status}</span>
+              <span className={`pbadge tone-${ADD_ORDER_TONE[o.status]}`}><i />{o.status}</span>
               <span title={o.text}>{o.text}</span>
             </div>
           ))}

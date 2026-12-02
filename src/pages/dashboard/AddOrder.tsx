@@ -13,7 +13,8 @@ export interface AddOrderItem {
   text: string
   status: AddOrderStatus
 }
-export const ADD_ORDER_TONE: Record<AddOrderStatus, string> = { 전송중: 'neutral', 미확인: 'warning', 확인: 'complete' }
+// component library 텍스트 배지(Palette badge) 색
+export const ADD_ORDER_TONE: Record<AddOrderStatus, string> = { 전송중: 'blue', 미확인: 'orange', 확인: 'green' }
 
 // 목업 샘플 — 제설 중 차량마다 지시 0·1·2건, 상태를 섞어 남긴다 (최근 순, 자동으로 바뀌지 않음)
 const SAMPLE_TEXT = [
