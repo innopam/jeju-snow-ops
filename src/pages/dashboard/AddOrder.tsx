@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from '../../components/Icon'
+import { VEHICLES } from '../../data/dashboard'
 
 // 진행 중인 작업 > 지시 추가 — 제설 중인 차량에 보내는 추가 지시 작성 팝업 (Small 400)
 const MAX = 200
@@ -13,6 +14,33 @@ export interface AddOrderItem {
   status: AddOrderStatus
 }
 export const ADD_ORDER_TONE: Record<AddOrderStatus, string> = { 전송중: 'neutral', 미확인: 'warning', 확인: 'complete' }
+
+// 목업 샘플 — 제설 중 차량마다 지시 0·1·2건, 상태를 섞어 남긴다 (최근 순, 자동으로 바뀌지 않음)
+const SAMPLE_TEXT = [
+  '성판악 이후 2km 구간 재결빙 주의, 감속 운행 바랍니다.',
+  '교차로 진입부 제설제 추가 살포 바랍니다.',
+  '갓길 정차 차량 주의, 서행 작업 바랍니다.',
+  '작업 종료 후 노면 상태 사진 전송 바랍니다.',
+]
+const SAMPLE_STATUS: AddOrderStatus[][] = [
+  ['전송중', '미확인'],
+  [],
+  ['미확인'],
+  ['미확인', '확인'],
+  ['확인'],
+  ['전송중'],
+  ['전송중', '확인'],
+]
+// 한 묶음(7대)마다 모든 조합이 한 번씩 나오되, 차량 순서대로 보이지 않게 섞는다
+export function sampleAddOrders(): Record<string, AddOrderItem[]> {
+  const names = VEHICLES.filter((v) => v.status === 'working').map((v) => v.name)
+  return Object.fromEntries(
+    names.map((name, i) => [
+      name,
+      SAMPLE_STATUS[(i * 3) % SAMPLE_STATUS.length].map((status, k) => ({ id: -(i * 2 + k + 1), text: SAMPLE_TEXT[(i + k) % SAMPLE_TEXT.length], status })),
+    ]),
+  )
+}
 
 export default function AddOrder({ onClose, onSend }: { onClose: () => void; onSend: (text: string) => void }) {
   const [text, setText] = useState('')
