@@ -156,6 +156,7 @@ export default function VehicleHistory({ vehicle, order, addOrders, onBack, onOr
                   <ClipViewer
                     clips={clips}
                     scope={`hist:${vehicle.name}:${r.id}`}
+                    title={`${vehicle.name} · ${r.date}`}
                     onDelete={(id) => removeHistoryClip(vehicle.name, r, id)}
                     onClipView={onClipView}
                     onExpand={(c) => setBig(`${vehicle.name} (${vehicle.type}) · ${r.date} ${c.at} · ${r.road}`)}

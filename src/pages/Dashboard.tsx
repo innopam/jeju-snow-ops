@@ -31,6 +31,7 @@ import { HAS_VWORLD, createBaseLayers, createCadastralLayer } from '../map/basem
 import { fromLonLat, toLonLat, useOlMap } from '../map/useOlMap'
 import DashboardPanel from './dashboard/DashboardPanel'
 import VehiclePanel from './dashboard/VehiclePanel'
+import { CLIP_FLOAT_HOST } from './dashboard/WorkVideo'
 import type { ClipView, OnClipView } from './dashboard/WorkVideo'
 import { BP, useMedia } from '../useMedia'
 import './dashboard.css'
@@ -561,6 +562,8 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* 작업 영상 미니 플레이어 자리 (진행 중인 작업·작업 이력에서 연다) */}
+      <div id={CLIP_FLOAT_HOST} className="clip-float-host" />
       <div className={`legend${legendOpen ? '' : ' closed'}`}>
         <button className="legend__head" onClick={() => setLegendOpen((o) => !o)} aria-expanded={legendOpen}>
           <b>범례</b>

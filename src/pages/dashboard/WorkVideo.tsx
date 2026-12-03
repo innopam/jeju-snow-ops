@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import Icon from '../../components/Icon'
 import type { Vehicle } from '../../data/dashboard'
 import type { LonLat } from '../../data/geo'
+import { BP, useMedia } from '../../useMedia'
 import { VideoPlayer } from './VehicleHistory'
-import { CLIP_SEC, currentWork, removeCurrentClip, requestClip, stopClip, useWorkVideo } from './workVideoStore'
+import { CLIP_SEC, closeFloat, currentWork, openFloat, removeCurrentClip, requestClip, stopClip, useWorkVideo } from './workVideoStore'
 import type { Clip } from './workVideoStore'
 
 // 재생 중인 영상의 촬영 구간 — 지도에 강조선·재생 위치로 표시한다
@@ -16,26 +18,29 @@ export interface ClipView {
 // v=null 이면 key 의 표시를 지운다 (다른 플레이어가 차지했으면 그대로 둔다)
 export type OnClipView = (v: ClipView | null, key: string) => void
 
-// UI-001-04-04 진행 중인 작업 > 작업 영상 (시안 A v2 · 카드 일체형 인라인 재생)
+// 지도 위 미니 플레이어가 붙는 자리 (Dashboard)
+export const CLIP_FLOAT_HOST = 'clip-float-host'
+
+// UI-001-04-04 진행 중인 작업 > 작업 영상 (시안 A v2 · 13·14인치 대응 시안 1)
+// 카드에는 「작업 영상 n · [작업 영상 호출]」과 썸네일 한 줄만 두고, 재생은 지도 위 미니 플레이어에서 한다.
+// 수신 중·실패는 썸네일 맨 앞 칩과 버튼 상태로 보여 준다.
 export default function WorkVideo({ vehicle, onClipView, onExpand }: { vehicle: Vehicle; onClipView?: OnClipView; onExpand: (clip: Clip) => void }) {
   const d = useWorkVideo()
   const w = currentWork(d, vehicle.name)
   const loading = w.req === 'loading'
 
-  const overlay =
+  const reqChip =
     w.req === 'loading' ? (
-      <div className="wv__state" role="status">
-        <span className="wv__spin"><Icon name="loader" size={28} /></span>
-        <b>차량에서 영상을 받는 중…</b>
-        <i className="wv__bar" aria-hidden />
-        <button className="btn btn--sm btn--blue" onClick={() => stopClip(vehicle.name)}><Icon name="close" />수신 중지</button>
+      <div className="clip pending" role="listitem">
+        <span className="clip__th" role="status" aria-label="차량에서 영상을 받는 중"><Icon name="loader" size={16} /></span>
+        <small>수신 중…</small>
+        <button className="clip__act" onClick={() => stopClip(vehicle.name)} aria-label="수신 중지" title="수신 중지"><Icon name="close" size={12} /></button>
       </div>
     ) : w.req === 'fail' ? (
-      <div className="wv__state" role="alert">
-        <span className="wv__err"><Icon name="alert-circle" size={28} /></span>
-        <b>영상을 받지 못했어요</b>
-        <small>차량 단말 응답 없음</small>
-        <button className="btn btn--sm btn--blue" onClick={() => requestClip(vehicle)}><Icon name="refresh" />다시 요청</button>
+      <div className="clip failed" role="listitem">
+        <span className="clip__th" role="alert" aria-label="영상을 받지 못했어요 · 차량 단말 응답 없음"><Icon name="alert-circle" size={16} /></span>
+        <small>수신 실패</small>
+        <button className="clip__act" onClick={() => requestClip(vehicle)} aria-label="다시 요청" title="다시 요청"><Icon name="refresh" size={12} /></button>
       </div>
     ) : null
 
@@ -50,12 +55,12 @@ export default function WorkVideo({ vehicle, onClipView, onExpand }: { vehicle: 
           {loading ? '수신 중…' : '작업 영상 호출'}
         </button>
       </div>
-      {(w.clips.length > 0 || overlay) && (
+      {(w.clips.length > 0 || reqChip) && (
         <ClipViewer
           clips={w.clips}
           scope={`now:${vehicle.name}`}
-          overlay={overlay}
-          pending={loading}
+          title={vehicle.name}
+          lead={reqChip}
           autoPlayId={w.fresh}
           onDelete={(id) => removeCurrentClip(vehicle.name, id)}
           onClipView={onClipView}
@@ -69,18 +74,21 @@ export default function WorkVideo({ vehicle, onClipView, onExpand }: { vehicle: 
 interface ClipViewerProps {
   clips: Clip[] // 최신순
   scope: string
-  overlay?: ReactNode // 수신 중·실패 — 플레이어 자리에 대신 표시
-  pending?: boolean // 썸네일 줄 맨 앞에 수신 중 칩
+  title: string // 미니 플레이어 머리글 (차량 · 일자)
+  lead?: ReactNode // 썸네일 줄 맨 앞 칩 (수신 중·실패)
   autoPlayId?: number | null
   onDelete: (id: number) => void
   onClipView?: OnClipView
   onExpand: (clip: Clip) => void
 }
-// 플레이어 + 저장된 영상 썸네일 + 삭제 확인 — 진행 중인 작업과 작업 이력 펼침에서 함께 쓴다
-export function ClipViewer({ clips, scope, overlay, pending, autoPlayId, onDelete, onClipView, onExpand }: ClipViewerProps) {
+// 저장된 영상 썸네일 + 삭제 확인 + 플레이어 — 진행 중인 작업과 작업 이력 펼침에서 함께 쓴다.
+// PC: 썸네일을 누르면 지도 위 미니 플레이어로 재생 · 모바일: 썸네일 위에 바로 재생
+export function ClipViewer({ clips, scope, title, lead, autoPlayId, onDelete, onClipView, onExpand }: ClipViewerProps) {
+  const inline = useMedia(BP.mobile)
+  const d = useWorkVideo()
   const [sel, setSel] = useState<number | null>(clips[0]?.id ?? null)
   const [confirm, setConfirm] = useState<number | null>(null)
-  // 이 화면을 보는 동안 영상이 도착하면 그 영상으로 바꿔 자동 재생 (다시 열었을 때는 자동 재생하지 않음)
+  // 이 화면을 보는 동안 영상이 도착하면 그 영상을 열어 자동 재생 (다시 열었을 때는 자동 재생하지 않음)
   const [seenFresh, setSeenFresh] = useState(autoPlayId)
   const [autoId, setAutoId] = useState<number | null>(null)
   if (autoPlayId !== seenFresh) {
@@ -90,38 +98,58 @@ export function ClipViewer({ clips, scope, overlay, pending, autoPlayId, onDelet
       setAutoId(autoPlayId)
     }
   }
+  useEffect(() => {
+    if (autoId != null && !inline) openFloat(scope)
+  }, [autoId, inline, scope])
   const clip = clips.find((c) => c.id === sel) ?? clips[0]
+  const open = !!clip && (inline || d.float === scope)
   const key = `${scope}:${clip?.id ?? '-'}`
-  const hasPlayer = !overlay && !!clip
   // 플레이어가 닫히거나 다른 영상으로 바뀌면 지도 표시를 지운다
-  useEffect(() => () => onClipView?.(null, key), [key, hasPlayer, onClipView])
+  useEffect(() => () => onClipView?.(null, key), [key, open, onClipView])
+  // 목록이 닫히면(행 접기·패널 이동) 미니 플레이어도 닫는다
+  useEffect(() => () => { closeFloat(scope) }, [scope])
+  const host = typeof document === 'undefined' ? null : document.getElementById(CLIP_FLOAT_HOST)
+
+  const player = open && clip && (
+    <VideoPlayer
+      key={clip.id}
+      duration={CLIP_SEC}
+      autoPlay={clip.id === autoId}
+      onExpand={() => onExpand(clip)}
+      onState={(pos, playing) => {
+        // 재생을 시작한 뒤부터 지도에 촬영 구간 표시
+        if (playing || pos > 0) onClipView?.({ key, path: clip.path, pos: pos / CLIP_SEC }, key)
+      }}
+    />
+  )
 
   return (
     <>
-      {overlay ?? (clip && (
-        <VideoPlayer
-          key={clip.id}
-          duration={CLIP_SEC}
-          autoPlay={clip.id === autoId}
-          onExpand={() => onExpand(clip)}
-          onState={(pos, playing) => {
-            // 재생을 시작한 뒤부터 지도에 촬영 구간 표시
-            if (playing || pos > 0) onClipView?.({ key, path: clip.path, pos: pos / CLIP_SEC }, key)
-          }}
-        />
-      ))}
+      {inline && player}
+      {!inline && player && host && createPortal(
+        <section className="clip-float" aria-label="작업 영상 재생">
+          <header>
+            <Icon name="video" size={16} />
+            <b>작업 영상</b>
+            <span>{title} | {clip.at}</span>
+            <button onClick={() => closeFloat(scope)} aria-label="닫기" title="닫기"><Icon name="close" size={18} /></button>
+          </header>
+          {player}
+        </section>,
+        host,
+      )}
       <div className="clips" role="list" aria-label="저장된 작업 영상 (최신순)">
-        {pending && (
-          <div className="clip pending" role="listitem">
-            <span className="clip__th"><Icon name="loader" size={16} /></span>
-            <small>수신 중…</small>
-          </div>
-        )}
+        {lead}
         {clips.map((c) => {
-          const on = !overlay && c.id === clip?.id
+          const on = c.id === clip?.id
           return (
-            <div key={c.id} className={`clip${on ? ' on' : ''}`} role="listitem">
-              <button className="clip__btn" onClick={() => { setSel(c.id); setConfirm(null) }} aria-pressed={on} aria-label={`${c.at} 영상 재생`}>
+            <div key={c.id} className={`clip${on ? ' on' : ''}${on && open ? ' playing' : ''}`} role="listitem">
+              <button
+                className="clip__btn"
+                onClick={() => { setSel(c.id); setConfirm(null); if (!inline) openFloat(scope) }}
+                aria-pressed={on && open}
+                aria-label={`${c.at} 영상 재생`}
+              >
                 <span className="clip__th"><span className="clip__play" aria-hidden /></span>
                 <small>{c.at}</small>
               </button>

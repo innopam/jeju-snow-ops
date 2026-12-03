@@ -23,9 +23,10 @@ interface CurrentWork {
 interface Db {
   cur: Record<string, CurrentWork> // 차량별 진행 중인 작업
   hist: Record<string, Clip[]> // `${차량}#${작업 id}` → 지난 작업 영상 (삭제한 경우만 기록)
+  float: string | null // 지도 위 미니 플레이어를 연 목록 (한 번에 하나)
 }
 
-let db: Db = { cur: {}, hist: {} }
+let db: Db = { cur: {}, hist: {}, float: null }
 const listeners = new Set<() => void>()
 const commit = (next: Db) => {
   db = next
@@ -42,6 +43,10 @@ export const useWorkVideo = () => useSyncExternalStore(subscribe, () => db, () =
 const EMPTY: CurrentWork = { clips: [], req: null, fresh: null }
 export const currentWork = (d: Db, name: string) => d.cur[name] ?? EMPTY
 const patchCur = (name: string, p: Partial<CurrentWork>) => commit({ ...db, cur: { ...db.cur, [name]: { ...currentWork(db, name), ...p } } })
+
+// 미니 플레이어 열기·닫기 — 다른 목록에서 열면 앞의 것은 닫힌다
+export const openFloat = (scope: string) => commit({ ...db, float: scope })
+export const closeFloat = (scope: string) => db.float === scope && commit({ ...db, float: null })
 
 let seq = 0
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
