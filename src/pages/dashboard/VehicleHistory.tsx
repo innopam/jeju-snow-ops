@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { A } from '../../assets'
@@ -9,8 +9,11 @@ import AddOrder, { ADD_ORDER_TONE } from './AddOrder'
 import type { AddOrderItem } from './AddOrder'
 import { SECTIONS } from './WorkOrder'
 import type { WorkOrderData } from './WorkOrder'
+import WorkVideo, { ClipViewer } from './WorkVideo'
+import type { OnClipView } from './WorkVideo'
+import { CLIP_SEC, currentWork, historyClips, removeHistoryClip, useWorkVideo } from './workVideoStore'
 
-// UI-001-04-02·04·05 차량 현황 조회 — 진행 중인 작업(또는 작업 지시) · 작업 이력(저장 영상) 펼쳐 재생 · 크게 보기
+// UI-001-04-02·04·05 차량 현황 조회 — 진행 중인 작업(또는 작업 지시) · 작업 영상 호출·재생·삭제 · 작업 이력(저장 영상) 펼쳐 재생 · 크게 보기
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
 // 시안의 11호차 이력 (일자 · 시작 · 끝 · 길이(초) · 노선 · 운행 상태 · 속도)
 const DESIGN_LOG: [date: string, from: string, to: string, sec: number, road: string, state: string, speed: number][] = [
@@ -38,11 +41,9 @@ export function historyOf(vehicle: Vehicle) {
   return DESIGN_LOG.map(([date, from, to, sec, road, state, speed], i) => {
     const r = i === 0 && ROADS.includes(home) ? home : vehicle.name === '11호차' ? road : ROADS[(ROADS.indexOf(road) + h) % ROADS.length]
     const d = new Date(`${date}T00:00:00`)
-    return { id: i, date: date.replaceAll('-', '.'), day: `${DAY[d.getDay()]}요일`, from, to, sec, road: r, state, speed, video: i !== 1 }
+    return { id: i, date: date.replaceAll('-', '.'), day: `${DAY[d.getDay()]}요일`, from, to, sec, road: r, state, speed }
   })
 }
-
-type HistoryRec = ReturnType<typeof historyOf>[number]
 
 // 작업 단계 — Done=체크 · Current=4px 링 · Upcoming=회색 번호 (Figma Step Item)
 function Steps({ steps }: { steps: [label: string, sub: string, state: 'done' | 'current' | 'upcoming'][] }) {
@@ -66,12 +67,14 @@ interface VehicleHistoryProps {
   onBack: () => void
   onOrder: () => void
   onAddOrder: (text: string) => void
+  onClipView?: OnClipView // 재생 중인 영상의 촬영 구간 → 지도
 }
-export default function VehicleHistory({ vehicle, order, addOrders, onBack, onOrder, onAddOrder }: VehicleHistoryProps) {
+export default function VehicleHistory({ vehicle, order, addOrders, onBack, onOrder, onAddOrder, onClipView }: VehicleHistoryProps) {
   const list = useMemo(() => historyOf(vehicle), [vehicle])
-  const [open, setOpen] = useState<number | null>(() => (vehicle.status === 'working' ? 0 : null))
+  const [open, setOpen] = useState<number | null>(null)
   const [adding, setAdding] = useState(false) // 추가 지시 작성 팝업
-  const [big, setBig] = useState<HistoryRec | null>(null)
+  const [big, setBig] = useState<string | null>(null) // 크게 보기 제목
+  const videos = useWorkVideo()
   const working = vehicle.status === 'working'
   const st = VEHICLE_STATUS[vehicle.status]
   const [road, speed] = vehicle.info.split(' · ')
@@ -105,6 +108,7 @@ export default function VehicleHistory({ vehicle, order, addOrders, onBack, onOr
               <span title={o.text}>{o.text}</span>
             </div>
           ))}
+          <WorkVideo vehicle={vehicle} onClipView={onClipView} onExpand={(c) => setBig(`${vehicle.name} (${vehicle.type}) · 진행 중인 작업 · ${c.at} 작업 영상`)} />
         </div>
       ) : order ? (
         <div className="vh__now vh__now--work">
@@ -133,20 +137,29 @@ export default function VehicleHistory({ vehicle, order, addOrders, onBack, onOr
         {list.map((r) => {
           const on = open === r.id
           // 진행 중인 작업(맨 위)만 "제설 중", 지난 작업은 "제설 완료"
-          const state = r.state === '제설 중' && !(working && r.id === 0) ? '제설 완료' : r.state
+          const isNow = working && r.id === 0
+          const state = r.state === '제설 중' && !isNow ? '제설 완료' : r.state
+          // 진행 중인 작업의 영상은 위 카드에서 보고, 지난 작업은 펼쳐서 본다
+          const clips = isNow ? currentWork(videos, vehicle.name).clips : historyClips(videos, vehicle.name, r)
+          const canOpen = !isNow && clips.length > 0
           return (
             <div key={r.id} className={`vh-item${on ? ' on' : ''}`}>
               {/* 저장 영상이 없는 작업도 선택(푸른 배경)은 되고, 펼침(플레이어)만 없다 */}
-              <button className="vh-row" onClick={() => setOpen(on ? null : r.id)} aria-expanded={r.video ? on : undefined} aria-pressed={on}>
+              <button className="vh-row" onClick={() => setOpen(on ? null : r.id)} aria-expanded={canOpen ? on : undefined} aria-pressed={on}>
                 <span className="c-date"><b>{r.date}</b><small>{r.day}</small></span>
                 <span className="c-time"><b>{r.from} ~ {r.to}</b><small>{Math.floor(r.sec / 60)}분 {String(r.sec % 60).padStart(2, '0')}초</small></span>
-                <span className="c-info"><b>{r.road}</b><small>{state} · {r.speed}km/h</small></span>
-                {r.video ? <img className="c-chev" src={on ? A.icChevronUp18 : A.icChevronDown18} alt="" /> : <span className="c-chev" />}
+                <span className="c-info"><b>{r.road}</b><small>{state} · {clips.length ? `영상 ${clips.length}건` : '영상 없음'}</small></span>
+                {canOpen ? <img className="c-chev" src={on ? A.icChevronUp18 : A.icChevronDown18} alt="" /> : <span className="c-chev" />}
               </button>
-              {on && r.video && (
+              {on && canOpen && (
                 <div className="vh-play">
-                  <VideoPlayer key={r.id} duration={r.sec} onExpand={() => setBig(r)} />
-                  <small className="vh-play__info">녹화영상 정보 : {r.road}~{r.road} {r.from}:05 ~ {r.to}:17</small>
+                  <ClipViewer
+                    clips={clips}
+                    scope={`hist:${vehicle.name}:${r.id}`}
+                    onDelete={(id) => removeHistoryClip(vehicle.name, r, id)}
+                    onClipView={onClipView}
+                    onExpand={(c) => setBig(`${vehicle.name} (${vehicle.type}) · ${r.date} ${c.at} · ${r.road}`)}
+                  />
                 </div>
               )}
             </div>
@@ -156,8 +169,8 @@ export default function VehicleHistory({ vehicle, order, addOrders, onBack, onOr
       {adding && <AddOrder onClose={() => setAdding(false)} onSend={(t) => { onAddOrder(t); setAdding(false) }} />}
       {big && (
         <VideoModal
-          title={`${vehicle.name} (${vehicle.type}) · ${big.date} ${big.from} ~ ${big.to} · ${big.road}`}
-          duration={big.sec}
+          title={big}
+          duration={CLIP_SEC}
           onClose={() => setBig(null)}
         />
       )}
@@ -166,9 +179,22 @@ export default function VehicleHistory({ vehicle, order, addOrders, onBack, onOr
 }
 
 // 영상 플레이어 — 진행 중인 작업에 실시간 영상이 있으면 vplayer__screen 에 표출(연동 미정), 저장 영상은 일시정지 상태로 열리고, 재생하면 진행 막대가 움직인다 (목업: 영상 대신 화면 그라데이션)
-export function VideoPlayer({ duration, onExpand }: { duration: number; onExpand?: () => void }) {
-  const [playing, setPlaying] = useState(false)
+interface VideoPlayerProps {
+  duration: number
+  onExpand?: () => void
+  autoPlay?: boolean // 열자마자 재생 (방금 받은 작업 영상)
+  onState?: (pos: number, playing: boolean) => void // 재생 위치(초)·재생 여부
+}
+export function VideoPlayer({ duration, onExpand, autoPlay = false, onState }: VideoPlayerProps) {
+  const [playing, setPlaying] = useState(autoPlay)
   const [pos, setPos] = useState(0)
+  const report = useRef(onState)
+  useEffect(() => {
+    report.current = onState
+  })
+  useEffect(() => {
+    report.current?.(pos, playing)
+  }, [pos, playing])
   useEffect(() => {
     if (!playing) return
     const t = setInterval(() => setPos((p) => (p + 1 >= duration ? (setPlaying(false), duration) : p + 1)), 1000)

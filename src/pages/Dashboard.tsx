@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 import { useLocation, useOutletContext } from 'react-router-dom'
 import Feature from 'ol/Feature.js'
@@ -23,7 +23,7 @@ import type { LayoutContext } from '../components/Layout'
 import { VEHICLES } from '../data/dashboard'
 import {
   CCTV_GEO, COUNT_COLORS, HAZARD_COLORS, HAZARD_WIDTH, HAZARD_ZONES, JEJU_CENTER, ROUTES, SURFACE_COLORS, TRAFFIC_WIDTH,
-  ALL_LINKS, VEHICLES_GEO, WEATHER_GEO, admDongCenter, edgeMid, regionAtGeo, vehicleTrack,
+  ALL_LINKS, VEHICLES_GEO, WEATHER_GEO, admDongCenter, edgeMid, pointAlong, regionAtGeo, vehicleTrack,
 } from '../data/geo'
 import type { HazardZone, LonLat, Route } from '../data/geo'
 import { RISK_COLOR, ROUTE_SEGMENTS, SEGMENTS, STATE_COLOR, findSegment, segAt, segName, segWeather } from '../data/segments'
@@ -31,6 +31,7 @@ import { HAS_VWORLD, createBaseLayers, createCadastralLayer } from '../map/basem
 import { fromLonLat, toLonLat, useOlMap } from '../map/useOlMap'
 import DashboardPanel from './dashboard/DashboardPanel'
 import VehiclePanel from './dashboard/VehiclePanel'
+import type { ClipView, OnClipView } from './dashboard/WorkVideo'
 import { BP, useMedia } from '../useMedia'
 import './dashboard.css'
 
@@ -76,6 +77,7 @@ interface MapLayers {
   routes: LineLayer
   hazards: LineLayer
   trails: LineLayer
+  clip: LineLayer // 재생 중인 작업 영상의 촬영 구간
   measureLayer: LineLayer
 }
 
@@ -96,6 +98,8 @@ export default function Dashboard() {
   const [selected, setSelected] = useState<number | null>(null) // VEHICLES index
   const [tool, setTool] = useState<Tool | null>(null) // 'distance' | 'area'
   const [measure, setMeasure] = useState<{ text: string; at: LonLat } | null>(null) // { text, at }
+  const [clipView, setClipView] = useState<ClipView | null>(null) // 재생 중인 작업 영상의 촬영 구간
+  const onClipView = useCallback<OnClipView>((v, key) => setClipView((cur) => v ?? (cur?.key === key ? null : cur)), [])
 
   // 지도 상태를 스타일 함수에서 읽기 위한 ref
   const live = useRef<LiveState>({ mode, selectedMapId: null, tab, segCode: null })
@@ -122,6 +126,7 @@ export default function Dashboard() {
       })
       const hazards = new VectorLayer({ source: new VectorSource(), style: hazardStyle, updateWhileAnimating: true, updateWhileInteracting: true })
       const trails = new VectorLayer({ source: new VectorSource(), style: (f) => trailStyle(f, live.current) })
+      const clip = new VectorLayer({ source: new VectorSource(), style: CLIP_STYLE })
       const measureLayer = new VectorLayer({
         source: new VectorSource(),
         style: new Style({ stroke: new Stroke({ color: '#312f82', width: 2.5, lineDash: [6, 4] }), fill: new Fill({ color: 'rgba(55,52,143,0.15)' }), image: new CircleStyle({ radius: 4, fill: new Fill({ color: '#fff' }), stroke: new Stroke({ color: '#312f82', width: 2 }) }) }),
@@ -149,8 +154,8 @@ export default function Dashboard() {
           trails.getSource()!.addFeature(f)
         })
       })
-      layerRefs.current = { base, cadastral, network, traffic, routes, hazards, trails, measureLayer }
-      return [...base.normal, ...(base.satellite ?? []), ...(cadastral ? [cadastral] : []), network, traffic, routes, hazards, trails, measureLayer]
+      layerRefs.current = { base, cadastral, network, traffic, routes, hazards, trails, clip, measureLayer }
+      return [...base.normal, ...(base.satellite ?? []), ...(cadastral ? [cadastral] : []), network, traffic, routes, hazards, trails, clip, measureLayer]
     },
   })
 
@@ -210,8 +215,8 @@ export default function Dashboard() {
     const c = fromLonLat(lonlat)
     view.animate({ center: [c[0] + (panelOpen ? (PANEL_W / 2) * res : 0), c[1]], zoom, duration: 450 })
   }
-  const fitTo = (coords: LonLat[], duration = 450) => {
-    mapRef.current?.getView().fit(boundingExtent(coords.map((c) => fromLonLat(c))), { padding: isMobile ? [70, 44, 70, 44] : [60, panelOpen ? PANEL_W + 60 : 80, 40, layerOpen ? 260 : 60], duration, maxZoom: 13 })
+  const fitTo = (coords: LonLat[], duration = 450, maxZoom = 13) => {
+    mapRef.current?.getView().fit(boundingExtent(coords.map((c) => fromLonLat(c))), { padding: isMobile ? [70, 44, 70, 44] : [60, panelOpen ? PANEL_W + 60 : 80, 40, layerOpen ? 260 : 60], duration, maxZoom })
   }
   // 제주 전역 보기 — 처음 열 때와 '제설 작업 상태'로 돌아올 때
   const fitIsland = (duration?: number) => fitTo([...ROUTES.flatMap((r) => r.coords), ...WEATHER_GEO.map((w) => w.at)], duration)
@@ -224,6 +229,25 @@ export default function Dashboard() {
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMobile])
+
+  // 작업 영상 재생 중 — 촬영 구간을 강조하고 지도를 그 구간으로 옮긴다. 재생을 닫으면 원래 화면으로 돌아간다
+  const clipKey = clipView?.key ?? null
+  const savedView = useRef<{ center: Coordinate; zoom: number } | null>(null)
+  useEffect(() => {
+    const src = layerRefs.current.clip?.getSource()
+    const view = mapRef.current?.getView()
+    if (!src || !view) return
+    src.clear()
+    if (!clipView || clipView.path.length < 2) {
+      if (savedView.current) view.animate({ ...savedView.current, duration: 450 })
+      savedView.current = null
+      return
+    }
+    src.addFeature(new Feature(new LineString(clipView.path.map((c) => fromLonLat(c)))))
+    if (!savedView.current) savedView.current = { center: view.getCenter()!, zoom: view.getZoom()! }
+    fitTo(clipView.path, 450, 15)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clipKey])
 
   // 알림 선택 → 해당 구간으로 지도 이동 (UC-EVT-001 기본 흐름 4)
   const focus = location.state
@@ -399,6 +423,17 @@ export default function Dashboard() {
             </button>
           )
         })}
+        {clipView && clipView.path.length > 1 && (() => {
+          const s = px(clipView.path[0])
+          const p = px(pointAlong(clipView.path, clipView.pos))
+          return (
+            <>
+              <span className="clip-start" style={{ left: s[0], top: s[1] }} />
+              <span className="clip-pos" style={{ left: p[0], top: p[1] }} />
+              <span className="clip-label" style={{ left: p[0], top: p[1] }}><img src={A.icPlayWhite} alt="" />재생 중인 영상 구간</span>
+            </>
+          )
+        })()}
         {selPx && tab === 'vehicles' && island && (
           <span className="veh-label" style={{ left: selPx[0] + 20, top: selPx[1] - 11 }}>{selectedVehicle!.type} ({selectedVehicle!.name})</span>
         )}
@@ -584,13 +619,20 @@ export default function Dashboard() {
               }}
             />
           ) : (
-            <VehiclePanel selected={selected} onSelect={(i) => { if (isMobile) setPanelOpen(false); selectVehicle(i) }} />
+            <VehiclePanel selected={selected} onClipView={onClipView} onSelect={(i) => { if (isMobile) setPanelOpen(false); selectVehicle(i) }} />
           )}
         </div>
       </aside>
     </div>
   )
 }
+
+// 작업 영상 촬영 구간 — 브랜드색 강조선 (흰 테두리 + 옅은 후광)
+const CLIP_STYLE = [
+  new Style({ stroke: new Stroke({ color: 'rgba(55,52,143,0.28)', width: 18, lineCap: 'round', lineJoin: 'round' }) }),
+  new Style({ stroke: new Stroke({ color: '#fff', width: 10, lineCap: 'round', lineJoin: 'round' }) }),
+  new Style({ stroke: new Stroke({ color: '#37348f', width: 6, lineCap: 'round', lineJoin: 'round' }) }),
+]
 
 // 노선 스타일 — 제설 작업 상태 / 작업 횟수 / 노면 상태
 function routeStyle(f: FeatureLike, { mode, segCode }: LiveState) {

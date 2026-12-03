@@ -1,0 +1,96 @@
+import { useSyncExternalStore } from 'react'
+import { VEHICLES_GEO, clipPathBehind, clipPathOnRoad } from '../../data/geo'
+import type { LonLat } from '../../data/geo'
+import type { Vehicle } from '../../data/dashboard'
+
+// 작업 영상 (목업) — 진행 중인 작업에서 [작업 영상 호출]로 차량 단말의 영상을 받아 작업에 저장한다.
+// · 수신은 오래 걸리거나 실패할 수 있다 → 받는 동안에는 추가 요청 불가, [수신 중지]로 취소
+// · 수신에 성공한 영상만 작업에 저장(최신순), 호출하지 않으면 0건
+// · 패널·탭을 옮겨도 수신이 이어지도록 상태와 타이머를 모듈에 둔다 (새로고침하면 초기화)
+
+export const CLIP_SEC = 60
+export interface Clip {
+  id: number
+  at: string // 녹화 시각 HH:MM
+  path: LonLat[] // 촬영 구간 (지도 표시용)
+}
+export type ClipReq = 'loading' | 'fail' | null
+interface CurrentWork {
+  clips: Clip[]
+  req: ClipReq
+  fresh: number | null // 방금 받은 영상 — 자동 재생
+}
+interface Db {
+  cur: Record<string, CurrentWork> // 차량별 진행 중인 작업
+  hist: Record<string, Clip[]> // `${차량}#${작업 id}` → 지난 작업 영상 (삭제한 경우만 기록)
+}
+
+let db: Db = { cur: {}, hist: {} }
+const listeners = new Set<() => void>()
+const commit = (next: Db) => {
+  db = next
+  listeners.forEach((l) => l())
+}
+const subscribe = (l: () => void) => {
+  listeners.add(l)
+  return () => {
+    listeners.delete(l)
+  }
+}
+export const useWorkVideo = () => useSyncExternalStore(subscribe, () => db, () => db)
+
+const EMPTY: CurrentWork = { clips: [], req: null, fresh: null }
+export const currentWork = (d: Db, name: string) => d.cur[name] ?? EMPTY
+const patchCur = (name: string, p: Partial<CurrentWork>) => commit({ ...db, cur: { ...db.cur, [name]: { ...currentWork(db, name), ...p } } })
+
+let seq = 0
+const timers = new Map<string, ReturnType<typeof setTimeout>>()
+const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+
+// [작업 영상 호출] — 목업: 4~7초 뒤 25% 확률로 실패, 나머지는 저장 후 자동 재생
+export function requestClip(vehicle: Vehicle) {
+  const name = vehicle.name
+  if (currentWork(db, name).req === 'loading') return // 받는 동안에는 추가 요청 불가
+  patchCur(name, { req: 'loading', fresh: null })
+  timers.set(
+    name,
+    setTimeout(() => {
+      timers.delete(name)
+      if (Math.random() < 0.25) return patchCur(name, { req: 'fail' })
+      const { clips } = currentWork(db, name)
+      const geo = VEHICLES_GEO.find((g) => g.id === vehicle.mapId)
+      // 먼저 받은 영상일수록 차량 뒤쪽 구간 (차량이 앞으로 진행했다고 보고)
+      const path = geo ? clipPathBehind(geo.road, geo.at, Math.max(0, 2.4 - clips.length * 0.8)) : []
+      const clip = { id: ++seq, at: hhmm(14 * 60 + 41 + clips.length * 5), path }
+      patchCur(name, { clips: [clip, ...clips], req: null, fresh: clip.id })
+    }, 4000 + Math.random() * 3000),
+  )
+}
+// [수신 중지] — 요청 취소, 저장하지 않음
+export function stopClip(name: string) {
+  clearTimeout(timers.get(name))
+  timers.delete(name)
+  patchCur(name, { req: null })
+}
+export function removeCurrentClip(name: string, id: number) {
+  const w = currentWork(db, name)
+  patchCur(name, { clips: w.clips.filter((c) => c.id !== id), fresh: w.fresh === id ? null : w.fresh })
+}
+
+// 지난 작업 영상 — 시안 기준 작업별 0~3건 (목업)
+const HIST_COUNT = [0, 2, 0, 1, 0, 3, 1, 0, 2, 0, 1, 0]
+const histKey = (name: string, workId: number) => `${name}#${workId}`
+export function historyClips(d: Db, name: string, work: { id: number; from: string; road: string }): Clip[] {
+  const key = histKey(name, work.id)
+  if (d.hist[key]) return d.hist[key]
+  const [h, m] = work.from.split(':').map(Number)
+  return Array.from({ length: HIST_COUNT[work.id % HIST_COUNT.length] }, (_, i) => ({
+    id: -(work.id * 10 + i + 1),
+    at: hhmm(h * 60 + m + 7 + i * 11),
+    path: clipPathOnRoad(work.road, work.id * 7 + i * 3 + name.length),
+  })).reverse() // 최신순
+}
+export function removeHistoryClip(name: string, work: { id: number; from: string; road: string }, id: number) {
+  const key = histKey(name, work.id)
+  commit({ ...db, hist: { ...db.hist, [key]: historyClips(db, name, work).filter((c) => c.id !== id) } })
+}

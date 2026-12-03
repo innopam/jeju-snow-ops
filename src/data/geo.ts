@@ -90,7 +90,7 @@ const segDistKm = (p: LonLat, a: LonLat, b: LonLat) => {
   const t = dx || dy ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))) : 0
   return Math.hypot(px - ax - t * dx, py - ay - t * dy)
 }
-const distKm = (a: LonLat, b: LonLat) => Math.hypot((a[0] - b[0]) * KM[0], (a[1] - b[1]) * KM[1])
+export const distKm = (a: LonLat, b: LonLat) => Math.hypot((a[0] - b[0]) * KM[0], (a[1] - b[1]) * KM[1])
 export const edgeMid = (e: LonLat[]) => e[Math.floor(e.length / 2)]
 
 export const ALL_LINKS = LINKS.map(([id, jur, dong, len, coords]) => ({ id, jur, dong, len, coords }))
@@ -117,7 +117,7 @@ export const ROUTES: Route[] = ROUTE_DEFS.map((r) => {
 })
 
 // 경로 위에서 가장 가까운 꼭짓점 번호
-const nearestVertex = (path: LonLat[], p: LonLat) => path.reduce((best, q, i) => (distKm(q, p) < distKm(path[best], p) ? i : best), 0)
+export const nearestVertex = (path: LonLat[], p: LonLat) => path.reduce((best, q, i) => (distKm(q, p) < distKm(path[best], p) ? i : best), 0)
 
 // 제설 작업 횟수 · 노면 상태 색상 (UI-SIRS-001-02·03 범례)
 export const COUNT_COLORS: Record<number, string> = { 0: '#334155', 1: '#2563eb', 2: '#f97316', 3: '#0d9488', 4: '#7e22ce', 5: '#ef233c' }
@@ -275,4 +275,53 @@ export function vehicleTrack(v: { road: string; at: LonLat }) {
   const from = path[Math.max(0, at - 1)]
   const to = path[Math.min(path.length - 1, at + 1)]
   return { from, to, trail: path.slice(start, at + 1) }
+}
+
+// 작업 영상 촬영 구간 (목업) — 노선 위에서 거리(km)로 잘라낸 경로
+const lerp = (a: LonLat, b: LonLat, k: number): LonLat => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]
+// path 의 end 꼭짓점에서 거꾸로 skipKm 만큼 물러난 지점부터, 다시 거꾸로 km 만큼 — 진행 방향 순서로 돌려준다
+function cutBack(path: LonLat[], end: number, skipKm: number, km: number): LonLat[] {
+  const out: LonLat[] = []
+  let acc = 0
+  for (let i = end; i > 0; i--) {
+    const a = path[i]
+    const b = path[i - 1]
+    const d = distKm(a, b)
+    const from = acc
+    const to = acc + d
+    if (to > skipKm && from < skipKm + km) {
+      if (!out.length) out.push(from >= skipKm ? a : lerp(a, b, (skipKm - from) / d))
+      if (to >= skipKm + km) {
+        out.push(lerp(a, b, (skipKm + km - from) / d))
+        break
+      }
+      out.push(b)
+    }
+    acc = to
+  }
+  return out.reverse()
+}
+// 진행 중인 작업 영상 — 차량 위치에서 skipKm 뒤까지 촬영된 약 0.6km 구간
+export function clipPathBehind(road: string, at: LonLat, skipKm: number, km = 0.6): LonLat[] {
+  const path = ROUTES.find((r) => r.name === road)?.coords
+  if (!path) return []
+  return cutBack(path, nearestVertex(path, at), skipKm, km)
+}
+// 지난 작업 영상 — 노선 위 임의(seed) 지점의 약 0.6km 구간
+export function clipPathOnRoad(road: string, seed: number, km = 0.6): LonLat[] {
+  const path = ROUTES.find((r) => r.name === road)?.coords
+  if (!path || path.length < 2) return []
+  const end = 1 + (seed % (path.length - 1))
+  return cutBack(path, end, 0, km)
+}
+// 경로 길이 기준 t(0~1) 지점
+export function pointAlong(path: LonLat[], t: number): LonLat {
+  if (path.length < 2) return path[0] ?? JEJU_CENTER
+  const lens = path.slice(1).map((p, i) => distKm(path[i], p))
+  let d = lens.reduce((a, b) => a + b, 0) * Math.max(0, Math.min(1, t))
+  for (let i = 0; i < lens.length; i++) {
+    if (d <= lens[i] || i === lens.length - 1) return lerp(path[i], path[i + 1], lens[i] ? Math.min(1, d / lens[i]) : 0)
+    d -= lens[i]
+  }
+  return path[path.length - 1]
 }
