@@ -6,7 +6,7 @@ import type { Vehicle } from '../../data/dashboard'
 import type { LonLat } from '../../data/geo'
 import { BP, useMedia } from '../../useMedia'
 import { VideoPlayer } from './VehicleHistory'
-import { CLIP_SEC, closeFloat, currentWork, openFloat, removeCurrentClip, requestClip, stopClip, useWorkVideo } from './workVideoStore'
+import { CLIP_SEC, closeFloat, currentWork, dismissFail, openFloat, removeCurrentClip, requestClip, stopClip, useWorkVideo } from './workVideoStore'
 import type { Clip } from './workVideoStore'
 
 // 재생 중인 영상의 촬영 구간 — 지도에 강조선·재생 위치로 표시한다
@@ -38,9 +38,11 @@ export default function WorkVideo({ vehicle, onClipView, onExpand }: { vehicle: 
       </div>
     ) : w.req === 'fail' ? (
       <div className="clip failed" role="listitem">
-        <span className="clip__th" role="alert" aria-label="영상을 받지 못했어요 · 차량 단말 응답 없음"><Icon name="alert-circle" size={16} /></span>
-        <small>수신 실패</small>
-        <button className="clip__act" onClick={() => requestClip(vehicle)} aria-label="다시 요청" title="다시 요청"><Icon name="refresh" size={12} /></button>
+        <button className="clip__btn" onClick={() => requestClip(vehicle)} aria-label="영상을 받지 못했어요 · 차량 단말 응답 없음. 다시 요청" title="다시 요청">
+          <span className="clip__th" role="alert"><Icon name="refresh" size={14} /><em>다시 요청</em></span>
+          <small>수신 실패</small>
+        </button>
+        <button className="clip__del" onClick={() => dismissFail(vehicle.name)} aria-label="수신 실패 항목 삭제" title="삭제"><Icon name="trash" size={12} /></button>
       </div>
     ) : null
 
@@ -108,6 +110,12 @@ export function ClipViewer({ clips, scope, title, lead, autoPlayId, onDelete, on
   useEffect(() => () => onClipView?.(null, key), [key, open, onClipView])
   // 목록이 닫히면(행 접기·패널 이동) 미니 플레이어도 닫는다
   useEffect(() => () => { closeFloat(scope) }, [scope])
+  // 새 영상·요청이 생기면 썸네일 줄을 맨 앞(최신)으로 되돌린다
+  const stripRef = useRef<HTMLDivElement>(null)
+  const head = `${lead ? 'lead' : ''}${clips[0]?.id ?? ''}`
+  useEffect(() => {
+    stripRef.current?.scrollTo({ left: 0, behavior: 'smooth' })
+  }, [head])
   const host = typeof document === 'undefined' ? null : document.getElementById(CLIP_FLOAT_HOST)
 
   const player = open && clip && (
@@ -132,7 +140,8 @@ export function ClipViewer({ clips, scope, title, lead, autoPlayId, onDelete, on
         </FloatWindow>,
         host,
       )}
-      <div className="clips" role="list" aria-label="저장된 작업 영상 (최신순)">
+      <div className="clips-wrap">
+      <div className="clips" ref={stripRef} role="list" aria-label="저장된 작업 영상 (최신순)">
         {lead}
         {clips.map((c) => {
           const on = c.id === clip?.id
@@ -152,19 +161,21 @@ export function ClipViewer({ clips, scope, title, lead, autoPlayId, onDelete, on
                   <Icon name="trash" size={12} />
                 </button>
               )}
-              {confirm === c.id && (
-                <div className="clip-confirm" role="dialog" aria-label="영상 삭제 확인">
-                  <b>이 영상을 삭제할까요?</b>
-                  <small>삭제하면 작업 이력에서도 볼 수 없어요.</small>
-                  <div>
-                    <button className="btn btn--sm btn--outline" onClick={() => setConfirm(null)}>취소</button>
-                    <button className="btn btn--sm btn--primary" onClick={() => { setConfirm(null); onDelete(c.id) }}>삭제</button>
-                  </div>
-                </div>
-              )}
             </div>
           )
         })}
+      </div>
+      {/* 삭제 확인 — 가로 스크롤 영역에 잘리지 않도록 썸네일 줄 바깥(아래)에 띄운다 */}
+      {confirm != null && clips.some((c) => c.id === confirm) && (
+        <div className="clip-confirm" role="dialog" aria-label="영상 삭제 확인">
+          <b>이 영상을 삭제할까요?</b>
+          <small>삭제하면 작업 이력에서도 볼 수 없어요.</small>
+          <div>
+            <button className="btn btn--sm btn--outline" onClick={() => setConfirm(null)}>취소</button>
+            <button className="btn btn--sm btn--primary" onClick={() => { const id = confirm; setConfirm(null); onDelete(id) }}>삭제</button>
+          </div>
+        </div>
+      )}
       </div>
     </>
   )

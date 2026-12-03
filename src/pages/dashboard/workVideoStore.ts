@@ -77,6 +77,10 @@ export function stopClip(name: string) {
   timers.delete(name)
   patchCur(name, { req: null })
 }
+// 수신 실패 칩 삭제 — 실패한 요청은 저장되지 않으므로 표시만 지운다
+export function dismissFail(name: string) {
+  if (currentWork(db, name).req === 'fail') patchCur(name, { req: null })
+}
 export function removeCurrentClip(name: string, id: number) {
   const w = currentWork(db, name)
   patchCur(name, { clips: w.clips.filter((c) => c.id !== id), fresh: w.fresh === id ? null : w.fresh })
