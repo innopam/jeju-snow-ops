@@ -156,11 +156,10 @@ export function ClipViewer({ clips, scope, title, lead, autoPlayId, onDelete, on
                 <span className="clip__th"><span className="clip__play" aria-hidden /></span>
                 <small>{c.at}</small>
               </button>
-              {on && (
-                <button className="clip__del" onClick={() => setConfirm(c.id)} aria-label={`${c.at} 영상 삭제`} title="삭제">
-                  <Icon name="trash" size={12} />
-                </button>
-              )}
+              {/* 삭제 버튼은 마우스를 올렸을 때(키보드 포커스 포함)만 보인다 */}
+              <button className="clip__del" onClick={() => setConfirm(c.id)} aria-label={`${c.at} 영상 삭제`} title="삭제">
+                <Icon name="trash" size={12} />
+              </button>
             </div>
           )
         })}

@@ -559,6 +559,9 @@
 .clip__btn:hover .clip__th { filter: brightness(1.4); }
 .clip__del { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 999px; background: #fff; color: #d92338; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
 .clip__del .icon { width: 12px; height: 12px; }
+.clip__del { opacity: 0; pointer-events: none; transition: opacity .15s; }
+.clip:hover .clip__del, .clip:focus-within .clip__del { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .clip__del { opacity: 1; pointer-events: auto; } } /* 터치 기기는 늘 표시 */
 .clip-confirm { position: absolute; z-index: 6; top: calc(100% - 2px); left: 0; width: 240px; display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid #e4e7ec; border-radius: 8px; background: #fff; box-shadow: 0 6px 20px rgba(16, 24, 40, .16); }
 .clip-confirm b { font-size: 14px; font-weight: 700; line-height: 1.4; color: #111; }
 .clip-confirm small { font-size: 12px; font-weight: 500; line-height: 1.4; color: #555; }
