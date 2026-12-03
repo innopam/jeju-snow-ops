@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from '../../components/Icon'
@@ -127,15 +127,9 @@ export function ClipViewer({ clips, scope, title, lead, autoPlayId, onDelete, on
     <>
       {inline && player}
       {!inline && player && host && createPortal(
-        <section className="clip-float" aria-label="작업 영상 재생">
-          <header>
-            <Icon name="video" size={16} />
-            <b>작업 영상</b>
-            <span>{title} | {clip.at}</span>
-            <button onClick={() => closeFloat(scope)} aria-label="닫기" title="닫기"><Icon name="close" size={18} /></button>
-          </header>
+        <FloatWindow title={`${title} | ${clip.at}`} onClose={() => closeFloat(scope)}>
           {player}
-        </section>,
+        </FloatWindow>,
         host,
       )}
       <div className="clips" role="list" aria-label="저장된 작업 영상 (최신순)">
@@ -173,5 +167,57 @@ export function ClipViewer({ clips, scope, title, lead, autoPlayId, onDelete, on
         })}
       </div>
     </>
+  )
+}
+
+// 미니 플레이어 창 — 머리글을 끌어 지도 위 어디로든 옮긴다 (지도 조작은 막지 않음).
+// 옮긴 위치는 닫았다 다시 열어도 유지되고, 머리글을 두 번 누르면 처음 자리로 돌아간다.
+let floatOffset = { x: 0, y: 0 }
+function FloatWindow({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null)
+  const [off, setOff] = useState(floatOffset)
+  const drag = useRef<{ px: number; py: number; ox: number; oy: number; min: { x: number; y: number }; max: { x: number; y: number } } | null>(null)
+  const move = (o: { x: number; y: number }) => {
+    floatOffset = o
+    setOff(o)
+  }
+  const onDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('button') || !ref.current) return
+    // 지도 영역(.dash) 밖으로 나가지 않게 이동 범위를 잡는다
+    const box = ref.current.getBoundingClientRect()
+    const area = (ref.current.closest('.dash') ?? document.body).getBoundingClientRect()
+    drag.current = {
+      px: e.clientX, py: e.clientY, ox: off.x, oy: off.y,
+      min: { x: off.x - (box.left - area.left), y: off.y - (box.top - area.top) },
+      max: { x: off.x + (area.right - box.right), y: off.y + (area.bottom - box.bottom) },
+    }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+    move({ x: clamp(d.ox + e.clientX - d.px, d.min.x, d.max.x), y: clamp(d.oy + e.clientY - d.py, d.min.y, d.max.y) })
+  }
+  const onUp = () => {
+    drag.current = null
+  }
+  return (
+    <section ref={ref} className="clip-float" role="dialog" aria-label="작업 영상 재생" style={{ transform: `translate(${off.x}px, ${off.y}px)` }}>
+      <header
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onDoubleClick={() => move({ x: 0, y: 0 })}
+        title="끌어서 옮기기 · 두 번 누르면 처음 자리로"
+      >
+        <Icon name="video" size={16} />
+        <b>작업 영상</b>
+        <span>{title}</span>
+        <button onClick={onClose} aria-label="닫기" title="닫기"><Icon name="close" size={18} /></button>
+      </header>
+      {children}
+    </section>
   )
 }

@@ -572,7 +572,8 @@
 .clip-float-host { position: absolute; right: calc(var(--panel-w) + 160px); bottom: 19px; z-index: 5; transition: right .25s; }
 .panel-closed .clip-float-host { right: 190px; }
 .clip-float { width: 400px; max-width: calc(100vw - 32px); display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 10px; background: #111; color: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .28); }
-.clip-float header { display: flex; align-items: center; gap: 6px; padding-left: 4px; min-width: 0; }
+.clip-float header { display: flex; align-items: center; gap: 6px; padding-left: 4px; min-width: 0; cursor: move; user-select: none; touch-action: none; }
+.clip-float header button { cursor: pointer; }
 .clip-float header b { font-size: 13px; font-weight: 700; white-space: nowrap; }
 .clip-float header span { flex: 1; min-width: 0; font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, .6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .clip-float header button { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 4px; background: none; color: #fff; }
