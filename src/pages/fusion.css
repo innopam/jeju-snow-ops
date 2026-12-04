@@ -2,7 +2,7 @@
 .fusion { position: absolute; inset: 0; overflow: auto; background: #f4f4f4; }
 .fusion::after { content: ""; position: absolute; left: 0; top: 0; width: 1px; height: 915px; }
 .fusion__map { position: absolute; left: -357.6px; top: -176px; width: 1820px; height: 1231.9px; max-width: none; }
-.fusion__abs { position: absolute; max-width: none; pointer-events: none; }
+.fusion__abs { position: absolute; max-width: none; }
 .fusion__halo { animation: halo 1.6s ease-in-out infinite; }
 
 .fpin {
@@ -67,7 +67,8 @@
 .fusion__links { position: absolute; inset: 0; }
 .fusion__links line { stroke: #777; stroke-width: 1; stroke-dasharray: 3 3; }
 .fusion__links line.on { stroke: #312f82; stroke-width: 1.5; }
-.fusion__veh { position: absolute; width: 44px; height: 28px; max-width: none; }
+.fusion__veh { position: absolute; display: block; width: 44px; height: 28px; max-width: none; }
+.fusion__veh svg { display: block; width: 44px; height: 28px; }
 .fusion__halo { position: absolute; width: 36px; height: 36px; animation: halo 1.6s ease-in-out infinite; }
 .fusion__note { left: 18px; bottom: auto; top: 622px; }
 

@@ -78,18 +78,6 @@ import icArrowLeft from './assets/fig/fdc23.svg'
 import icChevronDown18 from './assets/fig/0252b.svg'
 import icChevronUp18 from './assets/fig/72f5c.svg'
 import icExpandWhite from './assets/fig/322d6.svg'
-import veh1 from './assets/fig/927a3.svg'
-import veh2 from './assets/fig/c41a3.svg'
-import veh3 from './assets/fig/80257.svg'
-import veh4 from './assets/fig/19885.svg'
-import veh5 from './assets/fig/53119.svg'
-import veh6 from './assets/fig/b85af.svg'
-import veh7 from './assets/fig/9aadd.svg'
-import veh8 from './assets/fig/dc3a6.svg'
-import veh9 from './assets/fig/bce9f.svg'
-import veh10 from './assets/fig/c4827.svg'
-import veh11 from './assets/fig/3367d.svg'
-import veh12 from './assets/fig/24e81.svg'
 
 export const A = {
   logo, logoFull, icMenuDashboard, icMenuChart, icMenuFusion, icCollapse, icMonitor, icLogout, icSettings,
@@ -105,4 +93,3 @@ export const A = {
   icPlayBrand, icPlayWhite, icHandle, icExpand, icClose20, icInfoWhite, icArrowLeft, icChevronDown18, icChevronUp18, icExpandWhite,
 }
 
-export const VEHICLE_ICONS: Record<number, string> = { 1: veh1, 2: veh2, 3: veh3, 4: veh4, 5: veh5, 6: veh6, 7: veh7, 8: veh8, 9: veh9, 10: veh10, 11: veh11, 12: veh12 }

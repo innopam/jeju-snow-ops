@@ -17,10 +17,11 @@ import { getArea, getLength } from 'ol/sphere.js'
 import { boundingExtent } from 'ol/extent.js'
 import { Stroke, Style, Fill, Circle as CircleStyle } from 'ol/style.js'
 import Icon from '../components/Icon'
-import { A, VEHICLE_ICONS } from '../assets'
+import { A } from '../assets'
+import VehicleIcon, { JUR_COLORS, vehicleLabel, vehicleStatusColor } from '../components/VehicleIcon'
 import { Checkbox, Radio } from '../components/Controls'
 import type { LayoutContext } from '../components/Layout'
-import { VEHICLES } from '../data/dashboard'
+import { VEHICLES, WORKING_MAP_IDS } from '../data/dashboard'
 import {
   CCTV_GEO, COUNT_COLORS, HAZARD_COLORS, HAZARD_WIDTH, HAZARD_ZONES, JEJU_CENTER, ROUTES, SURFACE_COLORS, TRAFFIC_WIDTH,
   ALL_LINKS, VEHICLES_GEO, WEATHER_GEO, admDongCenter, edgeMid, pointAlong, regionAtGeo, vehicleTrack,
@@ -148,7 +149,7 @@ export default function Dashboard() {
         hazards.getSource()!.addFeature(f)
       })
       // 차량 진행 궤적: 지나온 경로를 잘게 나눠 차량 쪽으로 갈수록 진해지게 그린다
-      VEHICLES_GEO.forEach((v) => {
+      VEHICLES_GEO.filter((v) => WORKING_MAP_IDS.has(v.id)).forEach((v) => {
         splitPath(vehicleTrack(v).trail.map((c) => fromLonLat(c)), 12).forEach((seg, i, all) => {
           const f = new Feature(new LineString(seg))
           f.setProperties({ vehicle: v.id, fade: (i + 1) / all.length })
@@ -335,13 +336,13 @@ export default function Dashboard() {
   const showLayer = (l: string) => layers.has(l)
   const legend = LEGENDS[mode]
   const seg = findSegment(segCode)
-  const vehiclesShown = VEHICLES_GEO
+  const vehiclesShown = VEHICLES_GEO.filter((v) => WORKING_MAP_IDS.has(v.id)) // 제설 중인 차량만
   const zoomLevel = mapRef.current?.getView().getZoom() ?? 10.3
   void tick // 지도 이동 시 다시 그리기
 
   const px = (lonlat: LonLat): Pixel => pixelOf(lonlat) ?? [-999, -999]
   const segPx = seg && px(segGeo(seg))
-  const selGeo = VEHICLES_GEO.find((v) => v.id === selectedMapId)
+  const selGeo = vehiclesShown.find((v) => v.id === selectedMapId)
   const selPx = selGeo && px(selGeo.at)
   const routeMid = (r: Route) => r.coords[Math.floor(r.coords.length / 2)]
 
@@ -418,9 +419,12 @@ export default function Dashboard() {
           const b = px(t.to)
           const rot = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
           const scale = Math.min(1.4, Math.max(0.75, 0.75 + (zoomLevel - 10) * 0.12))
+          // 왼쪽으로 향하면 위아래를 뒤집어 차량이 거꾸로 보이지 않게 (Figma 측면뷰 마커)
+          const flip = Math.abs(rot) > 90 ? -1 : 1
+          const info = VEHICLES.find((x) => x.mapId === v.id)
           return (
-            <button key={v.id} className="veh" style={{ left: p[0], top: p[1], transform: `translate(-50%, -50%) rotate(${rot}deg) scale(${scale})` }} onClick={() => selectMapVehicle(v.id)} title={`${v.id}호 · ${v.type} · ${v.road}`}>
-              <img src={VEHICLE_ICONS[v.id]} alt="" draggable={false} />
+            <button key={v.id} className="veh" style={{ left: p[0], top: p[1], transform: `translate(-50%, -50%) rotate(${rot}deg) scale(${scale}, ${scale * flip})` }} onClick={() => selectMapVehicle(v.id)} title={`${v.id}호 · ${v.type} · ${v.road}`}>
+              <VehicleIcon type={v.type} color={vehicleStatusColor(info)} />
             </button>
           )
         })}
@@ -436,7 +440,10 @@ export default function Dashboard() {
           )
         })()}
         {selPx && tab === 'vehicles' && island && (
-          <span className="veh-label" style={{ left: selPx[0] + 20, top: selPx[1] - 11 }}>{selectedVehicle!.type} ({selectedVehicle!.name})</span>
+          <span className="veh-label" style={{ left: selPx[0] + 20, top: selPx[1] - 15 }}>
+            <i style={{ background: JUR_COLORS[selectedVehicle!.jur] ?? JUR_COLORS.도청 }} />
+            {vehicleLabel(selectedVehicle!)}
+          </span>
         )}
         {island && showLayer('기상정보') &&
           WEATHER_GEO.map((w) => { const p = px(w.at); return (

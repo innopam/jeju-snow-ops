@@ -35,11 +35,12 @@ JUR_DATA.전체 = {
 const hash = (str: string) => [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7)
 
 // 제설 차량 목록 (UI-001-04) — mapId 는 지도 위 차량 아이콘과 연결
-export const VEHICLE_STATUS: Record<string, { label: string; tone: string }> = {
+export const VEHICLE_STATUS: Record<string, { label: string; tone: string; color: string }> = {
   // 배지 = component library Grade badge 모양. 제설 중은 Figma 노랑(working), 대기·종료는 라이브러리 vehicle · neutral
-  working: { label: '제설 중', tone: 'working' },
-  standby: { label: '대기', tone: 'vehicle' },
-  done: { label: '종료', tone: 'neutral' },
+  // color = 차량 운행 현황 색 (현황 요약 점 · 지도 차량 아이콘 차체)
+  working: { label: '제설 중', tone: 'working', color: '#ffb020' },
+  standby: { label: '대기', tone: 'vehicle', color: '#3979ee' },
+  done: { label: '종료', tone: 'neutral', color: '#9198a5' },
 }
 
 // 관할: 지방도(1100도로·5·16도로·평화로·번영로)는 도청, 차고지·노선 위치에 따라 제주시/서귀포시
@@ -89,6 +90,9 @@ export const VEHICLES: Vehicle[] = [
   v('유니목', '5120', '06:20 종료 · 2h 30m', 'done', 33),
   v('임차', '15호차', '07:45 종료 · 3h 05m', 'done', 70),
 ]
+
+// 지도에는 제설 중인 차량만 표시한다 (VEHICLES_GEO id = mapId)
+export const WORKING_MAP_IDS = new Set(VEHICLES.filter((x) => x.status === 'working' && x.mapId != null).map((x) => x.mapId!))
 
 // 위험구간 목록 (GIS-003) — 읍면동 묶음 · 노면온도 순. 색 = 위험 유형(HAZARD_COLORS), 굵기 = 등급
 export const HAZARD_GRADES = ['심각', '경계', '주의']
