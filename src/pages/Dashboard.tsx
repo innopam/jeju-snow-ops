@@ -604,7 +604,7 @@ export default function Dashboard() {
       {/* ── 우측 패널 ─────────────────────────────── */}
       <aside className="side-panel">
         <button className="side-panel__fold" onClick={() => setPanelOpen((o) => !o)} aria-label={panelOpen ? '패널 접기' : '패널 펼치기'} aria-expanded={panelOpen}>
-          <img src={panelOpen ? A.icPanelLeft : A.icPanelRight} alt="" />
+          <img src={panelOpen ? A.icPanelRight : A.icPanelLeft} alt="" />
           <span className="side-panel__fold-label">{panelOpen ? '현황 닫기' : tab === 'vehicles' ? '제설 차량 현황' : '종합 현황'}</span>
         </button>
         <div className="side-panel__inner">

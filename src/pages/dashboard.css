@@ -484,7 +484,7 @@
   }
   .side-panel__fold::before { content: ''; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: #d0d5dd; }
   .side-panel__fold img { transform: rotate(90deg); }
-  .panel-closed .side-panel__fold img { transform: rotate(-90deg); }
+  .panel-closed .side-panel__fold img { transform: rotate(90deg); } /* 접힘 < → ∧, 펼침 > → ∨ */
   .side-panel__fold-label { display: inline; font-size: 13px; font-weight: 700; color: var(--text-strong); }
   .side-panel__inner { height: calc(100% - 48px); border-left: 0; box-shadow: none; padding: 4px 16px 16px; }
   .vlist { min-height: 0; max-height: none; }
