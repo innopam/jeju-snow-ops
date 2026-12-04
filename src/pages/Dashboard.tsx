@@ -18,7 +18,7 @@ import { boundingExtent } from 'ol/extent.js'
 import { Stroke, Style, Fill, Circle as CircleStyle } from 'ol/style.js'
 import Icon from '../components/Icon'
 import { A } from '../assets'
-import VehicleIcon, { JUR_COLORS, vehicleLabel, vehicleStatusColor } from '../components/VehicleIcon'
+import VehicleIcon, { JUR_COLORS, vehicleLabel, vehicleTypeColor } from '../components/VehicleIcon'
 import { Checkbox, Radio } from '../components/Controls'
 import type { LayoutContext } from '../components/Layout'
 import { VEHICLES, WORKING_MAP_IDS } from '../data/dashboard'
@@ -421,10 +421,9 @@ export default function Dashboard() {
           const scale = Math.min(1.4, Math.max(0.75, 0.75 + (zoomLevel - 10) * 0.12))
           // 왼쪽으로 향하면 위아래를 뒤집어 차량이 거꾸로 보이지 않게 (Figma 측면뷰 마커)
           const flip = Math.abs(rot) > 90 ? -1 : 1
-          const info = VEHICLES.find((x) => x.mapId === v.id)
           return (
             <button key={v.id} className="veh" style={{ left: p[0], top: p[1], transform: `translate(-50%, -50%) rotate(${rot}deg) scale(${scale}, ${scale * flip})` }} onClick={() => selectMapVehicle(v.id)} title={`${v.id}호 · ${v.type} · ${v.road}`}>
-              <VehicleIcon type={v.type} color={vehicleStatusColor(info)} />
+              <VehicleIcon type={v.type} color={vehicleTypeColor(v.type)} />
             </button>
           )
         })}

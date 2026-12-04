@@ -10,8 +10,8 @@ import VectorSource from 'ol/source/Vector.js'
 import { boundingExtent } from 'ol/extent.js'
 import { Stroke, Style } from 'ol/style.js'
 import { A } from '../assets'
-import VehicleIcon, { vehicleStatusColor } from '../components/VehicleIcon'
-import { VEHICLES, WORKING_MAP_IDS } from '../data/dashboard'
+import VehicleIcon, { vehicleTypeColor } from '../components/VehicleIcon'
+import { WORKING_MAP_IDS } from '../data/dashboard'
 import { JEJU_CENTER, ROUTES, SEGMENTS_GEO, VEHICLES_GEO, vehicleTrack } from '../data/geo'
 import { createBaseLayers } from '../map/basemap'
 import { fromLonLat, useOlMap } from '../map/useOlMap'
@@ -178,7 +178,7 @@ export default function Fusion() {
           const a = pixelOf(t.from) ?? [0, 0]
           const b = pixelOf(t.to) ?? [1, 0]
           const rot = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
-          return <VehicleIcon key={r.id} type={v.type} color={vehicleStatusColor(VEHICLES.find((x) => x.mapId === v.id))} className="fusion__veh" style={{ left: p[0], top: p[1], transform: `translate(-50%, -50%) rotate(${rot}deg)${Math.abs(rot) > 90 ? ' scaleY(-1)' : ''}` }} />
+          return <VehicleIcon key={r.id} type={v.type} color={vehicleTypeColor(v.type)} className="fusion__veh" style={{ left: p[0], top: p[1], transform: `translate(-50%, -50%) rotate(${rot}deg)${Math.abs(rot) > 90 ? ' scaleY(-1)' : ''}` }} />
         })}
         {selRoad && <img className="fusion__halo" src={A.fusionHalo} alt="" style={{ left: px(selRoad)[0] - 18, top: px(selRoad)[1] - 18 }} />}
         {ROADS.map((r) => {
