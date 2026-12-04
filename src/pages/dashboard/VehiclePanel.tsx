@@ -8,18 +8,19 @@ import WorkOrder from './WorkOrder'
 import type { WorkOrderData } from './WorkOrder'
 import { sampleAddOrders } from './AddOrder'
 import type { AddOrderItem } from './AddOrder'
+import type { OnClipView } from './WorkVideo'
 
 // UI-SIRS-001-04 대시보드 – 제설 차량 현황
 const TYPES = ['전체', '유니목', '임차', '덤프', '다목적']
 const STATUS_SPLIT: { key: string | null; label: string; color: string }[] = [
   { key: null, label: '전체', color: '#222' },
-  { key: 'working', label: '제설 중', color: '#ffb020' },
-  { key: 'standby', label: '대기', color: '#3979ee' },
-  { key: 'done', label: '종료', color: '#9198a5' },
+  { key: 'working', label: '제설 중', color: VEHICLE_STATUS.working.color },
+  { key: 'standby', label: '대기', color: VEHICLE_STATUS.standby.color },
+  { key: 'done', label: '종료', color: VEHICLE_STATUS.done.color },
 ]
 const STATUS_ORDER: Record<string, number> = { working: 0, standby: 1, done: 2 }
 
-export default function VehiclePanel({ selected, onSelect }: { selected: number | null; onSelect: (i: number) => void }) {
+export default function VehiclePanel({ selected, onSelect, onClipView }: { selected: number | null; onSelect: (i: number) => void; onClipView?: OnClipView }) {
   const [jur, setJur] = useState('전체')
   const [type, setType] = useState('전체')
   const [status, setStatus] = useState<string | null>(null)
@@ -70,6 +71,7 @@ export default function VehiclePanel({ selected, onSelect }: { selected: number 
         vehicle={vh}
         order={orders[vh.name]}
         addOrders={addOrders[vh.name] ?? []}
+        onClipView={onClipView}
         onBack={() => setHistory(null)}
         onOrder={() => setOrdering(true)}
         onAddOrder={(text) => {

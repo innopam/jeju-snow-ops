@@ -9,7 +9,9 @@ import VectorLayer from 'ol/layer/Vector.js'
 import VectorSource from 'ol/source/Vector.js'
 import { boundingExtent } from 'ol/extent.js'
 import { Stroke, Style } from 'ol/style.js'
-import { A, VEHICLE_ICONS } from '../assets'
+import { A } from '../assets'
+import VehicleIcon, { vehicleTypeColor } from '../components/VehicleIcon'
+import { WORKING_MAP_IDS } from '../data/dashboard'
 import { JEJU_CENTER, ROUTES, SEGMENTS_GEO, VEHICLES_GEO, vehicleTrack } from '../data/geo'
 import { createBaseLayers } from '../map/basemap'
 import { fromLonLat, useOlMap } from '../map/useOlMap'
@@ -109,7 +111,7 @@ export default function Fusion() {
           : new Style({ stroke: new Stroke({ color: 'rgba(72,128,255,0.8)', width: 4, lineCap: 'round' }) }))
         src.addFeature(f)
       })
-      ROADS.filter((r) => r.vehicle).forEach((r) => {
+      ROADS.filter((r) => r.vehicle && WORKING_MAP_IDS.has(r.vehicle)).forEach((r) => {
         const v = VEHICLES_GEO.find((x) => x.id === r.vehicle)! // ROADS 의 차량 번호는 모두 VEHICLES_GEO 에 있다
         const f = new Feature(new LineString(vehicleTrack(v).trail.map((c) => fromLonLat(c))))
         f.setStyle(new Style({ stroke: new Stroke({ color: '#222', width: 2, lineDash: [5, 5] }) }))
@@ -169,13 +171,14 @@ export default function Fusion() {
             return <line key={r.id} x1={p[0]} y1={p[1]} x2={x2} y2={y2} className={sel === r.id ? 'on' : ''} />
           })}
         </svg>
-        {ROADS.filter((r) => r.vehicle).map((r) => {
+        {ROADS.filter((r) => r.vehicle && WORKING_MAP_IDS.has(r.vehicle)).map((r) => {
           const v = VEHICLES_GEO.find((x) => x.id === r.vehicle)!
           const t = vehicleTrack(v)
           const p = pixelOf(v.at) ?? [-99, -99]
           const a = pixelOf(t.from) ?? [0, 0]
           const b = pixelOf(t.to) ?? [1, 0]
-          return <img key={r.id} className="fusion__veh" src={VEHICLE_ICONS[v.id]} alt="" style={{ left: p[0], top: p[1], transform: `translate(-50%, -50%) rotate(${(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI}deg)` }} />
+          const rot = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
+          return <VehicleIcon key={r.id} type={v.type} color={vehicleTypeColor(v.type)} className="fusion__veh" style={{ left: p[0], top: p[1], transform: `translate(-50%, -50%) rotate(${rot}deg)${Math.abs(rot) > 90 ? ' scaleY(-1)' : ''}` }} />
         })}
         {selRoad && <img className="fusion__halo" src={A.fusionHalo} alt="" style={{ left: px(selRoad)[0] - 18, top: px(selRoad)[1] - 18 }} />}
         {ROADS.map((r) => {
